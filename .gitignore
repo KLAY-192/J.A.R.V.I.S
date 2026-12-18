@@ -2,6 +2,8 @@ node_modules/
 dist/
 __pycache__/
 .venv/
+runtime/
+.cache/
 *.py[cod]
 *.tsbuildinfo
 .env

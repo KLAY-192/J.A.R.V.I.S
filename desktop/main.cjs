@@ -8,12 +8,12 @@ const root = isDev ? path.resolve(__dirname, '..') : process.resourcesPath;
 const backendRoot = isDev ? root : process.resourcesPath;
 const backendPython = isDev
   ? path.join(root, '.venv', 'Scripts', 'python.exe')
-  : path.join(root, 'runtime', '.venv', 'Scripts', 'python.exe');
+  : path.join(root, 'runtime', 'python', 'python.exe');
 let backend;
 let windowRef;
 
 function startBackend() {
-  if (!fs.existsSync(backendPython)) throw new Error('لم يتم العثور على بيئة Python الخاصة بالمشروع (.venv).');
+  if (!fs.existsSync(backendPython)) throw new Error('لم يتم العثور على مفسر Python المضمّن مع التطبيق.');
   backend = spawn(backendPython, ['-m', 'uvicorn', 'backend.main:app', '--host', '127.0.0.1', '--port', '8000'], {
     cwd: backendRoot,
     env: { ...process.env, PYTHONPATH: [backendRoot, process.env.PYTHONPATH].filter(Boolean).join(path.delimiter) },

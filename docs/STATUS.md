@@ -12,6 +12,6 @@ J.A.R.V.I.S has a React/Vite interface, a FastAPI local service, and an Electron
 
 ## Current scope
 
-The bilingual React UI builds with `npm run build`. A Windows installer was generated at `release/JARVIS-Blue-Edition-Setup.exe` using Electron 35.7.5. The installer includes the current `.venv`; its `pyvenv.cfg` points to the Python 3.11 installation on the build machine, so this package is tied to that machine's Python installation and is not yet a portable distribution for arbitrary PCs. Rebuild with `npm run dist:win` after preparing `.venv`.
+The bilingual React UI builds with `npm run build`. `npm run dist:win` builds the interface, downloads the official Python 3.11.9 embeddable runtime, installs the backend requirements into it, and creates `release/JARVIS-Blue-Edition-Setup.exe`. The packaged app uses this self-contained runtime rather than the build machine's Python installation. GitHub Actions runs this command for manual dispatches and pushes to `main`, then publishes the installer as an artifact.
 
 Groq uses `openai/gpt-oss-20b`, the faster replacement Groq documents for deprecated Llama models. Gmail and WhatsApp currently open their official web clients; OAuth email management, message sending/reading, Windows Hello identity verification, speech recognition/wake phrase, and system tray are not implemented. Fish Audio needs model weights and a working runtime/server.
