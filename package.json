@@ -1,0 +1,11 @@
+{
+  "name": "jarvis-blue-edition",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "desktop/main.cjs",
+  "scripts": { "dev": "vite --host 127.0.0.1", "build": "tsc -b && vite build", "preview": "vite preview --host 127.0.0.1", "desktop": "electron .", "app": "npm run build && electron .", "dist:win": "npm run build && electron-builder --win nsis" },
+  "dependencies": { "@vitejs/plugin-react": "latest", "vite": "latest", "typescript": "latest", "react": "latest", "react-dom": "latest", "lucide-react": "^0.468.0" },
+  "devDependencies": { "electron": "^35.0.0", "electron-builder": "^26.0.0" },
+  "build": { "appId": "com.jarvis.blueedition", "productName": "JARVIS Blue Edition", "artifactName": "JARVIS-Blue-Edition-Setup.${ext}", "directories": { "output": "release" }, "files": ["dist/**/*", "desktop/**/*", "package.json"], "extraResources": [{ "from": "backend", "to": "backend", "filter": ["**/*"] }, { "from": ".venv", "to": "runtime/.venv", "filter": ["**/*", "!**/__pycache__/**", "!**/*.pyc"] }], "win": { "target": "nsis" }, "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true } }
+}
