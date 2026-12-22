@@ -3,7 +3,7 @@ Set-Location $PSScriptRoot
 $python = Join-Path $PSScriptRoot '.venv\Scripts\python.exe'
 if (-not (Test-Path $python)) { throw 'Project virtual environment is missing. Follow docs/STATUS.md to create it first.' }
 $env:PYTHONPATH = @($PSScriptRoot, $env:PYTHONPATH) -join ';'
-& $python -c "import fastapi, uvicorn, psutil, groq, google.genai, win32cred"
+& $python -c "import fastapi, uvicorn, psutil, groq, google.genai, keyring"
 if ($LASTEXITCODE -ne 0) { throw 'Project Python environment is missing backend dependencies.' }
 $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
 $principal = [Security.Principal.WindowsPrincipal]::new($identity)
