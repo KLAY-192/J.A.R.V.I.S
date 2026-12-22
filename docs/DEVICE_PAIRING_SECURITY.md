@@ -17,3 +17,7 @@ This commit adds application authentication, not transport encryption. Do not ex
 ## Mobile integration still required
 
 The Android app now has a native AES-GCM vault backed by a non-exportable Android Keystore key, plus UI/API/WebSocket wiring for one-time pairing. The Android client still requires a full build and device-level verification before this branch can be considered releasable.
+
+
+## Build environment
+The Android build uses Android Gradle Plugin 8.7.3 with Gradle 8.9. The Capacitor Android project is included explicitly from the npm-installed Capacitor package.
