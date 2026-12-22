@@ -65,6 +65,8 @@ jobs:
       - name: Build web assets and sync Capacitor
         run: npm run build:android
       - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
       - name: Assemble Android debug APK
         run: gradle -p android assembleDebug
       - name: Upload Android debug APK
