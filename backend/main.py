@@ -53,6 +53,11 @@ async def require_device(
     return device_id
 
 
+@app.get("/api/health")
+async def health():
+    return {"status": "ok", "service": "jarvis"}
+
+
 @app.post("/api/pair")
 async def pair(req: PairRequest):
     result = pair_device(req.pairing_code, req.device_name)
