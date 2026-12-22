@@ -4,7 +4,7 @@
 
 - The Windows backend exposes `POST /api/pair` as the sole unauthenticated bootstrap route.
 - Generate a one-time code on the Windows host with `python -m backend.pairing_code`.
-- Enter that code in the trusted mobile client. The code is consumed after one successful pairing.
+- Enter that code in the trusted mobile client. The code expires after five minutes and is consumed after one successful pairing.
 - The mobile client must retain the returned `device_id` and `device_token` in Android Keystore-backed storage and send them as `X-JARVIS-Device-ID` and `X-JARVIS-Device-Token` on every HTTP request.
 - The WebSocket client must send a first JSON message containing `device_id` and `device_token`; the server authenticates before sending telemetry.
 - Device tokens are returned once. Only HMAC-SHA256 token digests are stored in the device registry; the HMAC key is held in the Windows credential store.
@@ -16,4 +16,4 @@ This commit adds application authentication, not transport encryption. Do not ex
 
 ## Mobile integration still required
 
-The Capacitor Android UI has not yet been wired to the pairing endpoint or device-auth headers in this commit. The next implementation step is a native Android secure-storage bridge using Android Keystore, followed by the typed API client and WebSocket handshake. Until that work is complete, this branch is a backend security foundation, not a releasable APK.
+The Android app now has a native AES-GCM vault backed by a non-exportable Android Keystore key, plus UI/API/WebSocket wiring for one-time pairing. The Android client still requires a full build and device-level verification before this branch can be considered releasable.
