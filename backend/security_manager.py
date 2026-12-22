@@ -106,6 +106,7 @@ def _write_devices(devices: dict) -> None:
 def create_pairing_code() -> str:
     code = secrets.token_urlsafe(9)
     save_secret("PENDING_DEVICE_PAIRING_CODE", code)
+    save_secret("PENDING_DEVICE_PAIRING_EXPIRES", str(__import__("time").time() + 300))
     return code
 
 
@@ -117,9 +118,15 @@ def pair_device(code: str, device_name: str) -> dict | None:
         return None
     with _PAIR_LOCK:
         expected = get_secret("PENDING_DEVICE_PAIRING_CODE")
-        if not expected or not hmac.compare_digest(code, expected):
+        expires = get_secret("PENDING_DEVICE_PAIRING_EXPIRES")
+        try:
+            valid_window = expires is not None and __import__("time").time() <= float(expires)
+        except (TypeError, ValueError):
+            valid_window = False
+        if not expected or not valid_window or not hmac.compare_digest(code, expected):
             return None
         delete_secret("PENDING_DEVICE_PAIRING_CODE")
+        delete_secret("PENDING_DEVICE_PAIRING_EXPIRES")
         device_id, token = secrets.token_urlsafe(12), secrets.token_urlsafe(32)
         devices = _read_devices()
         devices[device_id] = {
