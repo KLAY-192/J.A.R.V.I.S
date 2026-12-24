@@ -82,6 +82,26 @@ def execute_system_tool(action: str, params: dict, confirmed: bool = False) -> d
             return {"status": "SUCCESS", "message": f"تم فتح {app_key}"}
         return {"status": "ERROR", "message": "التطبيق غير مدرج في القائمة الآمنة."}
 
+    elif action == "check_gmail":
+        token = os.environ.get("JARVIS_DEVICE_TOKEN", "")
+        if len(token) < 32:
+            return {"status": "ERROR", "message": "تعذر التحقق من جهاز JARVIS."}
+        request = urllib.request.Request(
+            "http://127.0.0.1:8000/api/gmail/messages?max_results=8",
+            headers={"Authorization": f"Bearer {token}"},
+            method="GET",
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=20.0) as response:
+                data = json.loads(response.read().decode("utf-8"))
+            return {"status": "SUCCESS", "data": data}
+        except urllib.error.HTTPError as exc:
+            if exc.code == 400:
+                return {"status": "ERROR", "message": "اربط Gmail أولاً من إعدادات JARVIS."}
+            return {"status": "ERROR", "message": "تعذر قراءة رسائل Gmail."}
+        except (urllib.error.URLError, TimeoutError, ValueError):
+            return {"status": "ERROR", "message": "تعذر الاتصال بخدمة Gmail."}
+
     elif action == "lock_windows":
         rust_result = execute_rust_command("lock_windows")
         if rust_result is not None:
