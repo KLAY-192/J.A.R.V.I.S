@@ -11,6 +11,7 @@ const backendPython = isDev
   ? path.join(root, '.venv', 'Scripts', 'python.exe')
   : path.join(process.resourcesPath, 'runtime', 'python', 'python.exe');
 let backend;
+let rustCore;
 let windowRef;
 
 function getDeviceToken() {
@@ -23,6 +24,38 @@ function getDeviceToken() {
   const token = crypto.randomBytes(48).toString('base64url');
   fs.writeFileSync(tokenPath, token, { encoding: 'utf8', mode: 0o600 });
   return token;
+}
+
+function startRustCore(deviceToken) {
+  const executable = isDev
+    ? path.join(root, 'runtime', 'bin', 'jarvis-core.exe')
+    : path.join(process.resourcesPath, 'runtime', 'bin', 'jarvis-core.exe');
+  if (!fs.existsSync(executable)) {
+    if (isDev) return false;
+    throw new Error('لم يتم العثور على محرك Rust المضمّن مع التطبيق.');
+  }
+  rustCore = spawn(executable, [], {
+    cwd: path.dirname(executable),
+    env: { ...process.env, JARVIS_DEVICE_TOKEN: deviceToken, JARVIS_BIND: '127.0.0.1:8765' },
+    windowsHide: true,
+    stdio: 'ignore',
+  });
+  rustCore.on('error', (error) => dialog.showErrorBox('تعذر تشغيل Rust Core', error.message));
+  return true;
+}
+
+async function waitForRustCore(deviceToken) {
+  if (!rustCore) return;
+  for (let attempt = 0; attempt < 40; attempt++) {
+    try {
+      const response = await fetch('http://127.0.0.1:8765/api/status', {
+        headers: { Authorization: `Bearer ${deviceToken}` },
+      });
+      if (response.ok) return;
+    } catch {}
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  throw new Error('محرك Rust لم يستجب على المنفذ 8765.');
 }
 
 function startBackend(deviceToken) {
@@ -79,6 +112,8 @@ app.whenReady().then(async () => {
   }
   try {
     const deviceToken = getDeviceToken();
+    startRustCore(deviceToken);
+    await waitForRustCore(deviceToken);
     startBackend(deviceToken);
     await waitForBackend();
     await createWindow();
@@ -92,6 +127,7 @@ app.whenReady().then(async () => {
 app.on('before-quit', () => {
   app.isQuitting = true;
   if (backend && !backend.killed) backend.kill();
+  if (rustCore && !rustCore.killed) rustCore.kill();
 });
 
 app.on('window-all-closed', () => app.quit());
