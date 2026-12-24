@@ -25,10 +25,10 @@ jobs:
         run: cargo generate-lockfile --manifest-path rust-core/Cargo.toml
       - name: Commit lockfiles when changed
         run: |
-          if ! git diff --quiet -- package-lock.json rust-core/Cargo.lock; then
+          git add package-lock.json rust-core/Cargo.lock
+          if ! git diff --cached --quiet; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add package-lock.json rust-core/Cargo.lock
-            git commit -m "chore: synchronize npm lockfile"
+            git commit -m "chore: synchronize npm and Rust lockfiles"
             git push origin "HEAD:${GITHUB_REF_NAME}"
           fi
