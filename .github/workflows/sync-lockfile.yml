@@ -21,12 +21,14 @@ jobs:
           node-version: 22
       - name: Regenerate npm lockfile
         run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-      - name: Commit lockfile when changed
+      - name: Generate Rust lockfile
+        run: cargo generate-lockfile --manifest-path rust-core/Cargo.toml
+      - name: Commit lockfiles when changed
         run: |
-          if ! git diff --quiet -- package-lock.json; then
+          if ! git diff --quiet -- package-lock.json rust-core/Cargo.lock; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add package-lock.json
+            git add package-lock.json rust-core/Cargo.lock
             git commit -m "chore: synchronize npm lockfile"
             git push origin "HEAD:${GITHUB_REF_NAME}"
           fi
