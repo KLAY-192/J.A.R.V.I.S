@@ -134,7 +134,8 @@ async def confirm_action(req: ConfirmRequest):
 
 @app.post("/api/security/lock")
 async def lock_pc():
-    return {"locked": lock_windows_workstation()}
+    result = execute_system_tool("lock_windows", {})
+    return {"locked": result.get("status") == "SUCCESS", "message": result.get("message", "")}
 
 @app.websocket("/ws/telemetry")
 async def telemetry_ws(ws: WebSocket):
