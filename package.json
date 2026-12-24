@@ -59,6 +59,13 @@
           "!**/*.pyc",
           "!**/*.pyo"
         ]
+      },
+      {
+        "from": "runtime/bin",
+        "to": "runtime/bin",
+        "filter": [
+          "jarvis-core.exe"
+        ]
       }
     ],
     "win": {
