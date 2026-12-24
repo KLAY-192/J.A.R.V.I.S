@@ -1,3 +1,4 @@
+import asyncio
 import hmac
 import secrets
 import webbrowser
@@ -108,4 +109,4 @@ async def list_recent_messages(max_results: int = 8) -> list[dict]:
                 "date": headers_map.get("date", ""),
                 "snippet": data.get("snippet", ""),
             }
-        return await __import__("asyncio").gather(*(get_one(message_id) for message_id in ids))
+        return await asyncio.gather(*(get_one(message_id) for message_id in ids))
