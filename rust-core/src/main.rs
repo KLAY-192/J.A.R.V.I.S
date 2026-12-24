@@ -1,12 +1,13 @@
 use axum::{
     extract::State,
-    http::{HeaderMap, StatusCode},
+    http::{header, HeaderMap, HeaderValue, Method, StatusCode},
     response::IntoResponse,
     routing::{get, post},
     Json, Router,
 };
 use serde::{Deserialize, Serialize};
 use std::{env, process::Command, sync::Arc};
+use subtle::ConstantTimeEq;
 use tokio::net::TcpListener;
 use tower_http::{cors::CorsLayer, trace::TraceLayer};
 use tracing::{error, info};
@@ -49,7 +50,7 @@ fn authorized(headers: &HeaderMap, state: &AppState) -> bool {
     let Some(token) = value.strip_prefix("Bearer ") else {
         return false;
     };
-    !state.token.is_empty() && token == state.token.as_str()
+    !state.token.is_empty() && bool::from(token.as_bytes().ct_eq(state.token.as_bytes()))
 }
 
 async fn health() -> Json<Health> {
@@ -149,7 +150,16 @@ async fn main() -> anyhow::Result<()> {
         .route("/api/status", get(status))
         .route("/api/command", post(command))
         .with_state(state)
-        .layer(CorsLayer::permissive())
+        .layer(
+            CorsLayer::new()
+                .allow_origin([
+                    HeaderValue::from_static("http://localhost:5173"),
+                    HeaderValue::from_static("https://localhost"),
+                    HeaderValue::from_static("capacitor://localhost"),
+                ])
+                .allow_methods([Method::GET, Method::POST])
+                .allow_headers([header::AUTHORIZATION, header::CONTENT_TYPE]),
+        )
         .layer(TraceLayer::new_for_http());
 
     let address = env::var("JARVIS_BIND").unwrap_or_else(|_| "127.0.0.1:8765".into());
