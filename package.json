@@ -4,8 +4,69 @@
   "private": true,
   "type": "module",
   "main": "desktop/main.cjs",
-  "scripts": { "dev": "vite --host 127.0.0.1", "build": "tsc -b && vite build", "build:android": "npm run build && cap sync android", "preview": "vite preview --host 127.0.0.1", "desktop": "electron .", "app": "npm run build && electron .", "dist:win": "npm run build && powershell -NoProfile -ExecutionPolicy Bypass -File scripts/prepare-python-runtime.ps1 && electron-builder --win nsis" },
-  "dependencies": { "@capacitor/android": "^7.4.3", "@capacitor/core": "^7.4.3", "@capacitor/cli": "^7.4.3", "@vitejs/plugin-react": "latest", "vite": "latest", "typescript": "latest", "react": "latest", "react-dom": "latest", "lucide-react": "^0.468.0" },
-  "devDependencies": { "electron": "^35.0.0", "electron-builder": "^26.0.0" },
-  "build": { "appId": "com.jarvis.blueedition", "productName": "JARVIS Blue Edition", "artifactName": "JARVIS-Blue-Edition-Setup.${ext}", "directories": { "output": "release" }, "files": ["dist/**/*", "desktop/**/*", "package.json", "!node_modules/@capacitor/**/*", "!node_modules/capacitor*/*"], "extraResources": [{ "from": "backend", "to": "backend", "filter": ["**/*"] }, { "from": "runtime/python", "to": "runtime/python", "filter": ["**/*", "!**/__pycache__/**", "!**/*.pyc", "!**/*.pyo"] }], "win": { "target": "nsis" }, "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true } }
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc -b && vite build",
+    "build:android": "npm run build && cap sync android",
+    "preview": "vite preview --host 127.0.0.1",
+    "desktop": "electron .",
+    "app": "npm run build && electron .",
+    "dist:win": "npm run build && powershell -NoProfile -ExecutionPolicy Bypass -File scripts/prepare-python-runtime.ps1 && electron-builder --win nsis"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.4.3",
+    "@capacitor/core": "^7.4.3",
+    "@capacitor/cli": "^7.4.3",
+    "@vitejs/plugin-react": "^4.7.0",
+    "vite": "^6.4.1",
+    "typescript": "^5.8.3",
+    "react": "latest",
+    "react-dom": "latest",
+    "lucide-react": "^0.468.0"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "com.jarvis.blueedition",
+    "productName": "JARVIS Blue Edition",
+    "artifactName": "JARVIS-Blue-Edition-Setup.${ext}",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "desktop/**/*",
+      "package.json",
+      "!node_modules/@capacitor/**/*",
+      "!node_modules/capacitor*/*"
+    ],
+    "extraResources": [
+      {
+        "from": "backend",
+        "to": "backend",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "runtime/python",
+        "to": "runtime/python",
+        "filter": [
+          "**/*",
+          "!**/__pycache__/**",
+          "!**/*.pyc",
+          "!**/*.pyo"
+        ]
+      }
+    ],
+    "win": {
+      "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  }
 }
