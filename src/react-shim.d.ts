@@ -14,6 +14,7 @@ declare module 'react' {
   export type Dispatch<A> = (value: A) => void;
   export function useState<S>(initial: S | (() => S)): [S, Dispatch<SetStateAction<S>>];
   export function useEffect(effect: () => void | (() => void), dependencies?: readonly unknown[]): void;
+  export function useRef<T>(initialValue: T): { current: T };
   export const StrictMode: (props: { children?: unknown }) => JSX.Element;
 }
 
