@@ -2,21 +2,38 @@ const { app, BrowserWindow, dialog } = require('electron');
 const { spawn } = require('node:child_process');
 const path = require('node:path');
 const fs = require('node:fs');
+const crypto = require('node:crypto');
 
 const isDev = !app.isPackaged;
 const root = isDev ? path.resolve(__dirname, '..') : process.resourcesPath;
 const backendRoot = isDev ? root : process.resourcesPath;
 const backendPython = isDev
   ? path.join(root, '.venv', 'Scripts', 'python.exe')
-  : path.join(root, 'runtime', 'python', 'python.exe');
+  : path.join(process.resourcesPath, 'runtime', 'python', 'python.exe');
 let backend;
 let windowRef;
 
-function startBackend() {
+function getDeviceToken() {
+  const tokenPath = path.join(app.getPath('userData'), 'device.token');
+  fs.mkdirSync(path.dirname(tokenPath), { recursive: true });
+  try {
+    const existing = fs.readFileSync(tokenPath, 'utf8').trim();
+    if (existing.length >= 32) return existing;
+  } catch {}
+  const token = crypto.randomBytes(48).toString('base64url');
+  fs.writeFileSync(tokenPath, token, { encoding: 'utf8', mode: 0o600 });
+  return token;
+}
+
+function startBackend(deviceToken) {
   if (!fs.existsSync(backendPython)) throw new Error('لم يتم العثور على مفسر Python المضمّن مع التطبيق.');
-  backend = spawn(backendPython, ['-m', 'uvicorn', 'backend.main:app', '--host', '127.0.0.1', '--port', '8000'], {
+  backend = spawn(backendPython, ['-m', 'uvicorn', 'backend.main:app', '--host', '0.0.0.0', '--port', '8000'], {
     cwd: backendRoot,
-    env: { ...process.env, PYTHONPATH: [backendRoot, process.env.PYTHONPATH].filter(Boolean).join(path.delimiter) },
+    env: {
+      ...process.env,
+      PYTHONPATH: [backendRoot, process.env.PYTHONPATH].filter(Boolean).join(path.delimiter),
+      JARVIS_DEVICE_TOKEN: deviceToken,
+    },
     windowsHide: true,
     stdio: 'ignore',
   });
@@ -29,7 +46,7 @@ function startBackend() {
 async function waitForBackend() {
   for (let attempt = 0; attempt < 40; attempt++) {
     try {
-      const response = await fetch('http://127.0.0.1:8000/api/status');
+      const response = await fetch('http://127.0.0.1:8000/health');
       if (response.ok) return;
     } catch {}
     await new Promise((resolve) => setTimeout(resolve, 500));
@@ -61,7 +78,8 @@ app.whenReady().then(async () => {
     app.setLoginItemSettings({ openAtLogin: true, path: process.execPath, args: ['--hidden'] });
   }
   try {
-    startBackend();
+    const deviceToken = getDeviceToken();
+    startBackend(deviceToken);
     await waitForBackend();
     await createWindow();
     if (process.argv.includes('--hidden')) windowRef.hide();
