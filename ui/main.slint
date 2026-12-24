@@ -1,0 +1,135 @@
+import { Button, ComboBox, LineEdit, ScrollView } from "std-widgets.slint";
+
+export component MainWindow inherits Window {
+    title: "J.A.R.V.I.S — Native Rust";
+    width: 1120px;
+    height: 780px;
+    min-width: 360px;
+    min-height: 640px;
+    background: #06111f;
+
+    in-out property <string> transcript: "J.A.R.V.I.S RUST CORE\n\nYour native assistant is ready.";
+    in-out property <string> status: "STARTING RUST CORE...";
+    in-out property <string> cpu-text: "--";
+    in-out property <string> ram-text: "--";
+    in-out property <string> provider: "Groq";
+    in-out property <string> user-input: "";
+    in-out property <string> groq-api-key: "";
+    in-out property <string> gemini-api-key: "";
+    in-out property <string> server-url: "";
+    in-out property <string> device-token: "";
+    in-out property <string> pairing-url: "";
+    in-out property <string> pairing-token: "";
+
+    callback send_message(string);
+    callback save_settings(string, string, string, string, string);
+    callback open_notepad();
+    callback open_calculator();
+    callback lock_windows();
+
+    VerticalLayout {
+        padding: 18px;
+        spacing: 14px;
+        Rectangle {
+            height: 62px;
+            background: #0b1c2d;
+            border-radius: 14px;
+            border-width: 1px;
+            border-color: #1b4964;
+            HorizontalLayout {
+                padding: 14px;
+                alignment: center;
+                spacing: 12px;
+                Rectangle {
+                    width: 34px;
+                    height: 34px;
+                    border-radius: 10px;
+                    background: #123d58;
+                    Text { text: "J"; color: #8beaff; font-size: 23px; horizontal-alignment: center; vertical-alignment: center; }
+                }
+                VerticalLayout {
+                    spacing: 1px;
+                    Text { text: "J.A.R.V.I.S"; color: #e4f8ff; font-size: 19px; font-weight: 700; }
+                    Text { text: "NATIVE RUST EDITION"; color: #71b8d0; font-size: 9px; }
+                }
+                Rectangle { background: transparent; }
+                Text { text: root.status; color: #7fe2c0; font-size: 10px; }
+            }
+        }
+        HorizontalLayout {
+            spacing: 14px;
+            Rectangle {
+                width: 270px;
+                background: #0a1a2a;
+                border-radius: 14px;
+                border-width: 1px;
+                border-color: #183c56;
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 12px;
+                    Text { text: "SYSTEM TELEMETRY"; color: #80d9ee; font-size: 11px; }
+                    Text { text: "CPU  " + root.cpu-text; color: #e3f3ff; font-size: 18px; }
+                    Text { text: "RAM  " + root.ram-text; color: #e3f3ff; font-size: 18px; }
+                    Rectangle { height: 1px; background: #1c3448; }
+                    Text { text: "WINDOWS COMMANDS"; color: #80d9ee; font-size: 10px; }
+                    Button { text: "Open Notepad"; clicked => { root.open_notepad(); } }
+                    Button { text: "Open Calculator"; clicked => { root.open_calculator(); } }
+                    Button { text: "Lock Windows"; clicked => { root.lock_windows(); } }
+                    Rectangle { height: 1px; background: #1c3448; }
+                    Text { text: "WINDOWS PAIRING"; color: #80d9ee; font-size: 10px; }
+                    Text { text: root.pairing_url; color: #c4e6f5; font-size: 10px; }
+                    Text { text: root.pairing_token; color: #a2c7db; font-size: 9px; wrap: word-wrap; }
+                }
+            }
+            Rectangle {
+                background: #0a1a2a;
+                border-radius: 14px;
+                border-width: 1px;
+                border-color: #183c56;
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 10px;
+                    HorizontalLayout {
+                        Text { text: "CONVERSATION"; color: #80d9ee; font-size: 11px; }
+                        Rectangle { background: transparent; }
+                        Text { text: "GROQ / GEMINI"; color: #6e91a8; font-size: 9px; }
+                    }
+                    ScrollView {
+                        height: 470px;
+                        Text { width: 100%; text: root.transcript; color: #d6e8f6; font-size: 14px; wrap: word-wrap; }
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        LineEdit { text <=> root.user-input; placeholder-text: "اكتب طلبك إلى JARVIS..."; }
+                        Button { text: "SEND"; clicked => { root.send_message(root.user-input); root.user-input = ""; } }
+                    }
+                }
+            }
+        }
+        Rectangle {
+            background: #0a1a2a;
+            border-radius: 14px;
+            border-width: 1px;
+            border-color: #183c56;
+            VerticalLayout {
+                padding: 13px;
+                spacing: 8px;
+                Text { text: "SETTINGS · AI PROVIDER & PHONE PAIRING"; color: #80d9ee; font-size: 10px; }
+                HorizontalLayout {
+                    spacing: 8px;
+                    ComboBox { model: ["Groq", "Gemini"]; current-value <=> root.provider; }
+                    LineEdit { text <=> root.groq-api-key; placeholder-text: "Groq API key (Windows)"; }
+                    LineEdit { text <=> root.gemini-api-key; placeholder-text: "Gemini API key (Windows)"; }
+                    Button { text: "SAVE"; clicked => { root.save_settings(root.provider, root.groq-api-key, root.gemini-api-key, root.server-url, root.device-token); } }
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    LineEdit { text <=> root.server-url; placeholder-text: "Windows URL on Android: http://192.168.x.x:8765"; }
+                    LineEdit { text <=> root.device-token; placeholder-text: "Windows pairing token"; }
+                    Button { text: "SAVE PHONE"; clicked => { root.save_settings(root.provider, root.groq-api-key, root.gemini-api-key, root.server-url, root.device-token); } }
+                }
+                Text { text: "LAN pairing works on the same Wi-Fi. Off-network access needs a hosted encrypted relay; no VPN app is required for LAN use."; color: #7897ac; font-size: 9px; wrap: word-wrap; }
+            }
+        }
+    }
+}
