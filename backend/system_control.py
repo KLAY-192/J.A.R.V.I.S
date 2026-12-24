@@ -2,6 +2,10 @@ import os
 import subprocess
 import webbrowser
 import psutil
+import json
+import urllib.request
+import urllib.error
+import ctypes
 from enum import Enum
 from urllib.parse import urlparse
 
@@ -28,6 +32,24 @@ def get_system_stats() -> dict:
         "power_plugged": battery.power_plugged if battery else True,
     }
 
+def execute_rust_command(command: str) -> dict | None:
+    token = os.environ.get("JARVIS_DEVICE_TOKEN", "")
+    if len(token) < 32:
+        return None
+    payload = json.dumps({"command": command}).encode("utf-8")
+    request = urllib.request.Request(
+        "http://127.0.0.1:8765/api/command",
+        data=payload,
+        headers={"Content-Type": "application/json", "Authorization": f"Bearer {token}"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=2.5) as response:
+            return json.loads(response.read().decode("utf-8"))
+    except (urllib.error.URLError, TimeoutError, ValueError):
+        return None
+
+
 def execute_system_tool(action: str, params: dict, confirmed: bool = False) -> dict:
     # تصنيف المخاطر
     high_risk_actions = {"delete_file", "send_email", "send_whatsapp", "run_powershell"}
@@ -48,10 +70,27 @@ def execute_system_tool(action: str, params: dict, confirmed: bool = False) -> d
         if not isinstance(app_key, str):
             return {"status": "ERROR", "message": "اسم التطبيق غير صالح."}
         app_key = app_key.strip().lower()
+        rust_commands = {"notepad": "open_notepad", "calculator": "open_calculator"}
+        if app_key in rust_commands:
+            rust_result = execute_rust_command(rust_commands[app_key])
+            if rust_result is not None:
+                if rust_result.get("ok"):
+                    return {"status": "SUCCESS", "message": rust_result.get("message", f"تم فتح {app_key}")}
+                return {"status": "ERROR", "message": rust_result.get("message", "تعذر تنفيذ الأمر عبر Rust Core.")}
         if (app_key in SAFE_APPS and os.path.exists(SAFE_APPS[app_key])) or app_key in ["notepad", "calculator", "explorer"]:
             subprocess.Popen(SAFE_APPS[app_key])
             return {"status": "SUCCESS", "message": f"تم فتح {app_key}"}
         return {"status": "ERROR", "message": "التطبيق غير مدرج في القائمة الآمنة."}
+
+    elif action == "lock_windows":
+        rust_result = execute_rust_command("lock_windows")
+        if rust_result is not None:
+            return {"status": "SUCCESS" if rust_result.get("ok") else "ERROR", "message": rust_result.get("message", "تم تنفيذ أمر القفل.")}
+        try:
+            ctypes.windll.user32.LockWorkStation()
+            return {"status": "SUCCESS", "message": "تم قفل Windows."}
+        except Exception:
+            return {"status": "ERROR", "message": "تعذر قفل Windows."}
 
     elif action == "open_website":
         url = params.get("url", "")
