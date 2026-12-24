@@ -44,7 +44,7 @@ if ($LASTEXITCODE -ne 0) { throw "Installing backend requirements failed with ex
 
 Push-Location $projectRoot
 try {
-    & $pythonExe -c 'import fastapi, uvicorn, cv2, mediapipe, groq, google.genai, keyring, pyaudio, pycaw; print("Embedded backend runtime is ready.")'
+    & $pythonExe -c 'import fastapi, uvicorn, cv2, mediapipe, groq, google.genai, keyring, pyaudio, pycaw'
     if ($LASTEXITCODE -ne 0) { throw "Embedded backend import check failed with exit code $LASTEXITCODE" }
 }
 finally {
