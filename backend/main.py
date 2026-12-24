@@ -2,6 +2,8 @@ import asyncio
 import logging
 from fastapi import FastAPI, WebSocket, Response, HTTPException, Request
 from fastapi.responses import JSONResponse
+from fastapi import Query
+import httpx
 import hmac
 import os
 from fastapi.middleware.cors import CORSMiddleware
@@ -12,6 +14,7 @@ from backend.vision_engine import GestureController
 from backend.system_control import get_system_stats, execute_system_tool
 from backend.security_manager import save_secret, lock_windows_workstation, get_secret, keyring, win32cred
 from urllib.parse import urlparse
+from backend.gmail_service import begin_gmail_authorization, complete_gmail_authorization, list_recent_messages
 
 app = FastAPI(title="J.A.R.V.I.S Blue Edition Core")
 DEVICE_TOKEN = os.environ.get("JARVIS_DEVICE_TOKEN", "")
@@ -20,7 +23,7 @@ if len(DEVICE_TOKEN) < 32:
 
 @app.middleware("http")
 async def require_device_token(request: Request, call_next):
-    if request.url.path in {"/health", "/api/local-pair"}:
+    if request.url.path in {"/health", "/api/local-pair", "/api/gmail/callback"}:
         return await call_next(request)
     supplied = request.headers.get("authorization", "")
     expected = f"Bearer {DEVICE_TOKEN}"
@@ -44,6 +47,8 @@ class SettingsRequest(BaseModel):
     gemini_api_key: str | None = None
     primary_provider: str = "groq"
     fish_audio_url: str = "http://127.0.0.1:8080"
+    google_oauth_client_id: str | None = None
+    google_oauth_client_secret: str | None = None
 
 class ConfirmRequest(BaseModel):
     action: str
@@ -101,7 +106,7 @@ async def toggle_camera(enabled: bool):
 async def update_settings(req: SettingsRequest):
     if req.primary_provider not in {"groq", "gemini"}:
         raise HTTPException(status_code=400, detail="Unsupported provider.")
-    if (req.groq_api_key or req.gemini_api_key) and keyring is None and win32cred is None:
+    if (req.groq_api_key or req.gemini_api_key or req.google_oauth_client_id or req.google_oauth_client_secret) and keyring is None and win32cred is None:
         raise HTTPException(status_code=503, detail="Windows credential storage is unavailable; install keyring before saving API keys.")
     fish_url = urlparse(req.fish_audio_url)
     if fish_url.scheme != "http" or fish_url.hostname not in {"127.0.0.1", "localhost"}:
@@ -111,6 +116,10 @@ async def update_settings(req: SettingsRequest):
             save_secret("GROQ_API_KEY", req.groq_api_key)
         if req.gemini_api_key:
             save_secret("GEMINI_API_KEY", req.gemini_api_key)
+        if req.google_oauth_client_id:
+            save_secret("GOOGLE_OAUTH_CLIENT_ID", req.google_oauth_client_id)
+        if req.google_oauth_client_secret:
+            save_secret("GOOGLE_OAUTH_CLIENT_SECRET", req.google_oauth_client_secret)
     except Exception as exc:
         raise HTTPException(status_code=503, detail=f"Could not save API key to Windows Credential Manager ({type(exc).__name__}).") from exc
     brain.primary_provider = req.primary_provider
@@ -124,6 +133,7 @@ async def read_settings():
         "groq_configured": bool(get_secret("GROQ_API_KEY")),
         "gemini_configured": bool(get_secret("GEMINI_API_KEY")),
         "fish_audio_url": fish_audio.base_url,
+        "gmail_connected": bool(get_secret("GMAIL_REFRESH_TOKEN")),
     }
 
 @app.post("/api/confirm")
@@ -131,6 +141,42 @@ async def confirm_action(req: ConfirmRequest):
     if req.action not in {"delete_file", "send_email", "send_whatsapp", "run_powershell"}:
         raise HTTPException(status_code=400, detail="Only explicitly confirmable high-risk actions are accepted here.")
     return execute_system_tool(req.action, req.params, confirmed=True)
+
+@app.get("/api/gmail/connect")
+async def gmail_connect(request: Request):
+    host = request.client.host if request.client else ""
+    if host not in {"127.0.0.1", "::1"}:
+        raise HTTPException(status_code=403, detail="Start Gmail authorization from the Windows app.")
+    try:
+        message = begin_gmail_authorization()
+        return {"status": "AUTHORIZATION_STARTED", "message": message}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+@app.get("/api/gmail/callback")
+async def gmail_callback(request: Request, code: str | None = None, state: str | None = None, error: str | None = None):
+    host = request.client.host if request.client else ""
+    if host not in {"127.0.0.1", "::1"}:
+        raise HTTPException(status_code=403, detail="OAuth callback must return to the local Windows computer.")
+    if error:
+        raise HTTPException(status_code=400, detail="Google authorization was cancelled or denied.")
+    if not code or not state:
+        raise HTTPException(status_code=400, detail="OAuth callback is missing required parameters.")
+    try:
+        await complete_gmail_authorization(code, state)
+        return {"status": "CONNECTED", "message": "تم ربط Gmail بصلاحية القراءة فقط."}
+    except (ValueError, httpx.HTTPError) as exc:
+        raise HTTPException(status_code=400, detail="تعذر إكمال ربط Gmail. تحقق من إعدادات OAuth ثم حاول مجدداً.") from exc
+
+@app.get("/api/gmail/messages")
+async def gmail_messages(max_results: int = Query(default=8, ge=1, le=20)):
+    try:
+        messages = await list_recent_messages(max_results)
+        return {"messages": messages, "count": len(messages), "scope": "gmail.readonly"}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=502, detail="تعذر الوصول إلى Gmail حالياً.") from exc
 
 @app.post("/api/security/lock")
 async def lock_pc():
