@@ -11,7 +11,8 @@
     "preview": "vite preview --host 127.0.0.1",
     "desktop": "electron .",
     "app": "npm run build && electron .",
-    "dist:win": "npm run build && powershell -NoProfile -ExecutionPolicy Bypass -File scripts/prepare-python-runtime.ps1 && electron-builder --win nsis"
+    "dist:win": "npm run build && npm run build:rust:win && powershell -NoProfile -ExecutionPolicy Bypass -File scripts/prepare-python-runtime.ps1 && electron-builder --win nsis",
+    "build:rust:win": "cargo build --manifest-path rust-core/Cargo.toml --release && powershell -NoProfile -Command \"New-Item -ItemType Directory -Force runtime/bin | Out-Null; Copy-Item target/release/jarvis-core.exe runtime/bin/jarvis-core.exe -Force\""
   },
   "dependencies": {
     "@capacitor/android": "^7.4.3",
