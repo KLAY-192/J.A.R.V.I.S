@@ -51,6 +51,14 @@ TOOLS_SCHEMA = [
     {
         "type": "function",
         "function": {
+            "name": "check_gmail",
+            "description": "قراءة أحدث رسائل Gmail باستخدام صلاحية القراءة فقط وعرض المرسل والعنوان والمقتطف.",
+            "parameters": {"type": "object", "properties": {}}
+        }
+    },
+    {
+        "type": "function",
+        "function": {
             "name": "open_whatsapp",
             "description": "فتح تطبيق أو موقع واتساب.",
             "parameters": {"type": "object", "properties": {}}
