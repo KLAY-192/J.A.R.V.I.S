@@ -1,6 +1,9 @@
 import asyncio
 import logging
-from fastapi import FastAPI, WebSocket, Response, HTTPException
+from fastapi import FastAPI, WebSocket, Response, HTTPException, Request
+from fastapi.responses import JSONResponse
+import hmac
+import os
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from backend.ai_brain import AIBrain
@@ -11,6 +14,20 @@ from backend.security_manager import save_secret, lock_windows_workstation, get_
 from urllib.parse import urlparse
 
 app = FastAPI(title="J.A.R.V.I.S Blue Edition Core")
+DEVICE_TOKEN = os.environ.get("JARVIS_DEVICE_TOKEN", "")
+if len(DEVICE_TOKEN) < 32:
+    raise RuntimeError("JARVIS_DEVICE_TOKEN must be set to a random secret of at least 32 characters.")
+
+@app.middleware("http")
+async def require_device_token(request: Request, call_next):
+    if request.url.path in {"/health", "/api/local-pair"}:
+        return await call_next(request)
+    supplied = request.headers.get("authorization", "")
+    expected = f"Bearer {DEVICE_TOKEN}"
+    if not hmac.compare_digest(supplied, expected):
+        return JSONResponse(status_code=401, content={"detail": "Device pairing required."})
+    return await call_next(request)
+
 logger = logging.getLogger("jarvis")
 app.add_middleware(CORSMiddleware, allow_origins=["http://127.0.0.1:5173", "http://localhost:5173", "null"], allow_origin_regex=r"https?://(localhost|127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)(:\d+)?", allow_methods=["GET", "POST"], allow_headers=["Content-Type"])
 
@@ -31,6 +48,19 @@ class SettingsRequest(BaseModel):
 class ConfirmRequest(BaseModel):
     action: str
     params: dict
+
+@app.get("/health")
+async def health():
+    return {"status": "ok", "service": "jarvis-blue-edition"}
+
+@app.get("/api/local-pair")
+async def local_pair(request: Request):
+    # Only the local Windows UI may retrieve the pairing token. Phones must
+    # receive it through the user's explicit pairing step.
+    host = request.client.host if request.client else ""
+    if host not in {"127.0.0.1", "::1"}:
+        raise HTTPException(status_code=403, detail="Local pairing is available only on this computer.")
+    return {"device_token": DEVICE_TOKEN}
 
 @app.get("/api/status")
 async def status():
@@ -108,6 +138,10 @@ async def lock_pc():
 
 @app.websocket("/ws/telemetry")
 async def telemetry_ws(ws: WebSocket):
+    supplied = ws.query_params.get("token", "")
+    if not hmac.compare_digest(supplied, DEVICE_TOKEN):
+        await ws.close(code=4401, reason="Device pairing required.")
+        return
     await ws.accept()
     try:
         while True:
