@@ -138,11 +138,12 @@ async def lock_pc():
 
 @app.websocket("/ws/telemetry")
 async def telemetry_ws(ws: WebSocket):
-    supplied = ws.query_params.get("token", "")
+    protocols = ws.scope.get("subprotocols", [])
+    supplied = protocols[1] if len(protocols) > 1 and protocols[0] == "jarvis-auth" else ""
     if not hmac.compare_digest(supplied, DEVICE_TOKEN):
         await ws.close(code=4401, reason="Device pairing required.")
         return
-    await ws.accept()
+    await ws.accept(subprotocol="jarvis-auth")
     try:
         while True:
             gesture_data = vision.process_frame()
