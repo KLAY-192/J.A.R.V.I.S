@@ -39,10 +39,12 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-      - uses: android-actions/setup-android@v3
-      - name: Install Android NDK
+      - name: Install Android SDK and NDK
         run: |
-          sdkmanager --install "ndk;30.0.14970712"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "$ANDROID_HOME/cmdline-tools/16.0/bin" >> "$GITHUB_PATH"
+          yes | sdkmanager --licenses
+          sdkmanager --install "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;30.0.14970712"
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/30.0.14970712" >> "$GITHUB_ENV"
           echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/30.0.14970712" >> "$GITHUB_ENV"
       - name: Install cargo-ndk
