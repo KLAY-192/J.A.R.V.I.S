@@ -1,0 +1,28 @@
+name: Rust Core CI
+
+on:
+  push:
+    paths:
+      - "rust-core/**"
+      - ".github/workflows/rust-core.yml"
+  pull_request:
+    paths:
+      - "rust-core/**"
+      - ".github/workflows/rust-core.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Check formatting
+        run: cargo fmt --manifest-path rust-core/Cargo.toml --all -- --check
+      - name: Compile Rust core
+        run: cargo check --manifest-path rust-core/Cargo.toml --locked
