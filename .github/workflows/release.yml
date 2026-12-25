@@ -56,24 +56,22 @@ jobs:
       - name: Install Android platform tools
         run: |
           npm run build
-          npx cap add android
           npx cap sync android
-          cd android
-          gradle wrapper --gradle-version 8.9 --distribution-type bin --gradle-distribution-sha256-sum d725d707bfabd4dfdc958c624003b3c80accc03f7037b5122c4b1d0ef15cecab
       - name: Build Android APK
         run: |
           cd android
+          chmod +x gradlew
           ./gradlew assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk ../JARVIS-Blue-Edition-Android.apk
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
         with:
           name: JARVIS-Blue-Edition-Android
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: JARVIS-Blue-Edition-Android.apk
           if-no-files-found: error
           retention-days: 30
 
   release:
-    if: github.event_name == 'workflow_dispatch'
     needs: [windows, android]
     runs-on: ubuntu-latest
     steps:
@@ -90,11 +88,12 @@ jobs:
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ inputs.version }}
+          RELEASE_TAG: ${{ inputs.version || format('v1.0.0-build.{0}', github.run_id) }}
         run: |
           gh release create "$RELEASE_TAG" \
             release/JARVIS-Blue-Edition-Setup.exe \
-            release/app-debug.apk \
+            release/JARVIS-Blue-Edition-Android.apk \
             --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
             --title "J.A.R.V.I.S Blue Edition $RELEASE_TAG" \
             --generate-notes

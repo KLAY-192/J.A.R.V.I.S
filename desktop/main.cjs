@@ -2,6 +2,7 @@ const { app, BrowserWindow, dialog } = require('electron');
 const { spawn } = require('node:child_process');
 const path = require('node:path');
 const fs = require('node:fs');
+const net = require('node:net');
 
 const isDev = !app.isPackaged;
 const root = isDev ? path.resolve(__dirname, '..') : process.resourcesPath;
@@ -11,25 +12,55 @@ const backendPython = isDev
   : path.join(root, 'runtime', 'python', 'python.exe');
 let backend;
 let windowRef;
+let backendExit;
+let backendOutput = '';
+let backendUrl;
 
-function startBackend() {
+const hasInstanceLock = app.requestSingleInstanceLock();
+if (!hasInstanceLock) app.quit();
+app.on('second-instance', () => {
+  if (windowRef) {
+    if (windowRef.isMinimized()) windowRef.restore();
+    windowRef.show();
+    windowRef.focus();
+  }
+});
+
+function selectBackendPort() {
+  return new Promise((resolve, reject) => {
+    const listener = net.createServer();
+    listener.once('error', reject);
+    listener.listen(0, '127.0.0.1', () => {
+      const port = listener.address().port;
+      listener.close((error) => error ? reject(error) : resolve(port));
+    });
+  });
+}
+
+function startBackend(port) {
   if (!fs.existsSync(backendPython)) throw new Error('لم يتم العثور على مفسر Python المضمّن مع التطبيق.');
-  backend = spawn(backendPython, ['-m', 'uvicorn', 'backend.main:app', '--host', '127.0.0.1', '--port', '8000'], {
+  backendUrl = `http://127.0.0.1:${port}`;
+  backend = spawn(backendPython, ['-m', 'uvicorn', 'backend.main:app', '--host', '127.0.0.1', '--port', String(port)], {
     cwd: backendRoot,
     env: { ...process.env, PYTHONPATH: [backendRoot, process.env.PYTHONPATH].filter(Boolean).join(path.delimiter) },
     windowsHide: true,
-    stdio: 'ignore',
+    stdio: ['ignore', 'pipe', 'pipe'],
   });
-  backend.on('error', (error) => dialog.showErrorBox('تعذر تشغيل خادم JARVIS', error.message));
+  const captureOutput = (chunk) => { backendOutput = (backendOutput + chunk.toString()).slice(-4000); };
+  backend.stdout.on('data', captureOutput);
+  backend.stderr.on('data', captureOutput);
+  backend.on('error', (error) => { backendExit = error.message; });
   backend.on('exit', (code) => {
-    if (!app.isQuitting && code && code !== 1) dialog.showErrorBox('توقف خادم JARVIS', `انتهى الخادم بالرمز ${code}.`);
+    backendExit = `انتهى الخادم بالرمز ${code}.`;
   });
 }
 
 async function waitForBackend() {
   for (let attempt = 0; attempt < 40; attempt++) {
+    if (backendExit) throw new Error(`${backendExit}\n${backendOutput}`);
     try {
-      const response = await fetch('http://127.0.0.1:8000/api/status');
+      const response = await fetch(`${backendUrl}/api/status`, { signal: AbortSignal.timeout(2500) });
+      if (backendExit) throw new Error(backendExit);
       if (response.ok) return;
     } catch {}
     await new Promise((resolve) => setTimeout(resolve, 500));
@@ -47,21 +78,35 @@ async function createWindow() {
     autoHideMenuBar: true,
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
-  if (isDev) await windowRef.loadURL('http://127.0.0.1:5173');
-  else await windowRef.loadFile(path.join(app.getAppPath(), 'dist', 'index.html'));
+  if (isDev) {
+    const url = new URL('http://127.0.0.1:5173');
+    url.searchParams.set('api', backendUrl);
+    await windowRef.loadURL(url.toString());
+  } else {
+    await windowRef.loadFile(path.join(app.getAppPath(), 'dist', 'index.html'), { query: { api: backendUrl } });
+  }
 }
 
 app.whenReady().then(async () => {
+  if (!hasInstanceLock) return;
+  const loginPreference = path.join(app.getPath('userData'), 'login-preference.json');
+  const configureLogin = (enabled) => {
+    app.setLoginItemSettings({ openAtLogin: enabled, path: process.execPath });
+    fs.mkdirSync(path.dirname(loginPreference), { recursive: true });
+    fs.writeFileSync(loginPreference, JSON.stringify({ enabled }));
+  };
   if (process.argv.includes('--disable-autostart')) {
-    app.setLoginItemSettings({ openAtLogin: false });
+    if (process.platform === 'win32') configureLogin(false);
     app.quit();
     return;
   }
   if (process.argv.includes('--enable-autostart')) {
-    app.setLoginItemSettings({ openAtLogin: true, path: process.execPath, args: ['--hidden'] });
+    if (process.platform === 'win32') configureLogin(true);
+  } else if (app.isPackaged && process.platform === 'win32' && !fs.existsSync(loginPreference)) {
+    try { configureLogin(true); } catch (error) { console.warn('تعذر تفعيل التشغيل عند تسجيل الدخول:', error); }
   }
   try {
-    startBackend();
+    startBackend(await selectBackendPort());
     await waitForBackend();
     await createWindow();
     if (process.argv.includes('--hidden')) windowRef.hide();

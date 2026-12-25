@@ -2,11 +2,12 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import { Activity, Camera, Cpu, LockKeyhole, Mic, Send, Settings, Volume2, Wifi, X } from 'lucide-react';
 
 const DEFAULT_API = (import.meta as ImportMeta & { env?: Record<string, string> }).env?.VITE_JARVIS_API_URL || 'http://127.0.0.1:8000';
+const DESKTOP_API = new URLSearchParams(window.location.search).get('api');
 type Msg = { role: 'user' | 'jarvis'; text: string };
 
 export default function App() {
   const [lang, setLang] = useState<'ar'|'en'>('ar');
-  const [apiBase, setApiBase] = useState(() => localStorage.getItem('jarvis-api-base') || DEFAULT_API);
+  const [apiBase, setApiBase] = useState(() => DESKTOP_API || localStorage.getItem('jarvis-api-base') || DEFAULT_API);
   const API = apiBase.replace(/\/+$/, '');
   const wsBase = API.replace(/^http:/, 'ws:').replace(/^https:/, 'wss:');
   const [online, setOnline] = useState(false);
