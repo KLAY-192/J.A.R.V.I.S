@@ -39,6 +39,8 @@ async def status():
         "fish_audio_online": await fish_audio.check_health(),
         "camera_active": vision.enabled,
         "primary_provider": brain.primary_provider,
+        "groq_configured": bool(get_secret("GROQ_API_KEY")),
+        "gemini_configured": bool(get_secret("GEMINI_API_KEY")),
     }
 
 @app.post("/api/chat")
@@ -71,8 +73,8 @@ async def toggle_camera(enabled: bool):
 async def update_settings(req: SettingsRequest):
     if req.primary_provider not in {"groq", "gemini"}:
         raise HTTPException(status_code=400, detail="Unsupported provider.")
-    if (req.groq_api_key or req.gemini_api_key) and keyring is None and win32cred is None:
-        raise HTTPException(status_code=503, detail="Windows credential storage is unavailable; install keyring before saving API keys.")
+    if keyring is None and win32cred is None:
+        raise HTTPException(status_code=503, detail="Windows credential storage is unavailable; install keyring before saving provider settings or API keys.")
     fish_url = urlparse(req.fish_audio_url)
     if fish_url.scheme != "http" or fish_url.hostname not in {"127.0.0.1", "localhost"}:
         raise HTTPException(status_code=400, detail="Fish Audio must use a local HTTP address.")
@@ -81,6 +83,7 @@ async def update_settings(req: SettingsRequest):
             save_secret("GROQ_API_KEY", req.groq_api_key)
         if req.gemini_api_key:
             save_secret("GEMINI_API_KEY", req.gemini_api_key)
+        save_secret("PRIMARY_PROVIDER", req.primary_provider)
     except Exception as exc:
         raise HTTPException(status_code=503, detail=f"Could not save API key to Windows Credential Manager ({type(exc).__name__}).") from exc
     brain.primary_provider = req.primary_provider
