@@ -66,7 +66,8 @@ TOOLS_SCHEMA = [
 
 class AIBrain:
     def __init__(self):
-        self.primary_provider = "groq"
+        saved_provider = get_secret("PRIMARY_PROVIDER")
+        self.primary_provider = saved_provider if saved_provider in {"groq", "gemini"} else "groq"
         self.groq_model = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
         self.gemini_model = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
 
