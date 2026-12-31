@@ -18,6 +18,9 @@ android {
     }
     buildTypes {
         release {
+            // Signed with the local debug certificate for private sideload testing only.
+            // Replace with a private release keystore before Play Store distribution.
+            signingConfig signingConfigs.debug
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
